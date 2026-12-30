@@ -215,20 +215,26 @@ with st.sidebar:
 
     # ── Credentials ──────────────────────────────────────────────────────────
     st.markdown('<div class="sec-head">🔐 LinkedIn Credentials</div>', unsafe_allow_html=True)
-    li_email = st.text_input("Email",    value=st.session_state.li_email,
-                             placeholder="you@gmail.com",  label_visibility="collapsed")
-    li_pass  = st.text_input("Password", value=st.session_state.li_pass,
-                             type="password", placeholder="Password", label_visibility="collapsed")
-    if li_email: st.session_state.li_email = li_email
-    if li_pass:  st.session_state.li_pass  = li_pass
+    li_email = st.text_input("LinkedIn Email",    value=st.session_state.li_email,
+                             placeholder="you@gmail.com")
+    li_pass  = st.text_input("LinkedIn Password", value=st.session_state.li_pass,
+                             type="password", placeholder="Your LinkedIn password")
+    # Always update — even if empty, so user can clear them
+    st.session_state.li_email = li_email.strip()
+    st.session_state.li_pass  = li_pass.strip()
 
-    st.markdown("---")
+    # Show credential status
+    if st.session_state.li_email and st.session_state.li_pass:
+        st.success(f"✅ Credentials set for {st.session_state.li_email}")
+    else:
+        st.warning("⚠️ Enter your LinkedIn email and password above")
 
     # ── OpenAI key ────────────────────────────────────────────────────────────
+    st.markdown("---")
     st.markdown('<div class="sec-head">🤖 OpenAI Key (AI Advisor)</div>', unsafe_allow_html=True)
-    oai_key = st.text_input("Key", value=st.session_state.openai_key,
-                            type="password", placeholder="sk-...", label_visibility="collapsed")
-    if oai_key: st.session_state.openai_key = oai_key
+    oai_key = st.text_input("OpenAI API Key", value=st.session_state.openai_key,
+                            type="password", placeholder="sk-... (optional)")
+    st.session_state.openai_key = oai_key.strip()
 
     st.markdown("---")
 
@@ -362,17 +368,22 @@ with left_col:
             # Search button
             if st.button("🔍 Search Jobs on LinkedIn", use_container_width=True,
                          disabled=st.session_state.running):
-                if not st.session_state.li_email or not st.session_state.li_pass:
-                    st.error("❌ Enter LinkedIn credentials in the sidebar.")
+                email_ok = st.session_state.li_email and "@" in st.session_state.li_email
+                pass_ok  = len(st.session_state.li_pass) >= 4
+                if not email_ok:
+                    st.error("❌ Enter a valid LinkedIn email in the sidebar.")
+                elif not pass_ok:
+                    st.error("❌ Enter your LinkedIn password in the sidebar.")
                 elif not keyword:
                     st.error("❌ Enter a job title.")
                 else:
-                    with st.spinner(f"Searching '{keyword}' in '{location}'..."):
+                    with st.spinner(f"Opening Chrome and searching '{keyword}' in '{location}'..."):
                         driver, wait = build_driver(headless=False)
                         try:
-                            if linkedin_login(driver, wait,
+                            logged_in = linkedin_login(driver, wait,
                                               st.session_state.li_email,
-                                              st.session_state.li_pass):
+                                              st.session_state.li_pass)
+                            if logged_in:
                                 jobs = search_jobs(driver, wait, keyword, location,
                                                    max_jobs=max_jobs,
                                                    experience=exp_key,
@@ -381,9 +392,16 @@ with left_col:
                                 add_log(f"🔍 Search: '{keyword}' in '{location}' → {len(jobs)} jobs found")
                                 st.success(f"✅ Found {len(jobs)} jobs!")
                             else:
-                                st.error("❌ LinkedIn login failed.")
+                                st.error("❌ LinkedIn login failed. Check your email and password in the sidebar.")
+                                add_log("❌ Login failed — wrong credentials or LinkedIn blocked login")
+                        except Exception as e:
+                            st.error(f"❌ Error: {e}")
+                            add_log(f"❌ Search error: {e}")
                         finally:
-                            driver.quit()
+                            try:
+                                driver.quit()
+                            except Exception:
+                                pass
 
             # ── Job list ──────────────────────────────────────────────────────
             if st.session_state.jobs:
@@ -431,7 +449,9 @@ with left_col:
 
                 if apply_clicked and selected_jobs:
                     if not st.session_state.li_email or not st.session_state.li_pass:
-                        st.error("❌ Enter LinkedIn credentials.")
+                        st.error("❌ Enter LinkedIn credentials in the sidebar.")
+                    elif "@" not in st.session_state.li_email:
+                        st.error("❌ LinkedIn email looks invalid. Check the sidebar.")
                     else:
                         add_log(f"🚀 Starting auto-apply for {len(selected_jobs)} selected jobs")
                         t = threading.Thread(
