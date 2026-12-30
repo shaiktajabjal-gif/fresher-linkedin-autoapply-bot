@@ -4,6 +4,7 @@
 import logging
 import time
 import random
+from core.logger import setup_logger
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
@@ -13,7 +14,7 @@ from selenium.common.exceptions import (
 )
 from core.browser import human_delay
 
-log = logging.getLogger(__name__)
+log = setup_logger("fresherbot")
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
